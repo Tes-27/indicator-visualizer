@@ -1,0 +1,16 @@
+# Manim build output — สร้างใหม่ได้จาก manim/*.py (อย่า commit ไฟล์ render)
+manim/media/
+**/__pycache__/
+*.pyc
+
+# Firebase
+.firebase/
+firebase-debug.log
+*-debug.log
+
+# Node (เผื่อใช้ในอนาคต)
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db

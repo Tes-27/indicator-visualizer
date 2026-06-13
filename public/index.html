@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indicator Visualizer — เรียนรู้ Indicator แบบเห็นภาพ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#2d3645;
+    --text:#e6edf3; --muted:#8b97a7; --soft:#c9d4e0; --accent:#58a6ff;
+    --up:#26a69a; --down:#ef5350;
+    --sma:#facc15; --ema:#22d3ee; --fast:#f59e0b; --slow:#3b82f6; --rsi:#a855f7;
+    --boxhi:rgba(88,166,255,.12); --boxhi-b:rgba(88,166,255,.55);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Sarabun',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    line-height:1.6; padding:24px 16px 60px;
+  }
+  .wrap{max-width:1000px; margin:0 auto}
+  h1{font-size:22px; margin:0 0 4px; font-weight:700}
+  .sub{color:var(--muted); font-size:14px; margin:0 0 20px}
+  code{font-family:"SF Mono",ui-monospace,Menlo,monospace; background:var(--panel2); padding:1px 6px; border-radius:5px; font-size:.92em}
+
+  /* Tabs */
+  .tabs{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; position:sticky; top:0; background:var(--bg); padding:6px 0; z-index:5}
+  .tab{
+    background:var(--panel); border:1px solid var(--border); color:var(--muted);
+    padding:9px 18px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; transition:.15s;
+  }
+  .tab:hover{color:var(--text); border-color:#3d4a5c}
+  .tab.active{background:var(--accent); border-color:var(--accent); color:#04121f}
+
+  /* Teaching cards */
+  .teach{display:flex; flex-direction:column; gap:14px}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 20px}
+  .card h2{font-size:16px; margin:0 0 12px; display:flex; align-items:center; gap:8px; font-weight:700}
+  .card h2 .pill{font-size:11px; font-weight:600; background:var(--panel2); color:var(--muted); padding:2px 9px; border-radius:20px; margin-left:auto}
+  .fullname{font-size:15px; color:var(--accent); font-weight:700; margin:-2px 0 14px}
+  .fullname small{display:block; color:var(--muted); font-weight:400; font-size:12.5px; margin-top:2px}
+  .vidcard .vh{font-size:13px; color:var(--muted); margin-bottom:11px; display:flex; align-items:center; gap:8px; font-weight:600}
+  .vidcard .vh b{color:var(--text)}
+  .vidcard video{width:100%; max-height:430px; border-radius:8px; display:block; background:#000; outline:none}
+  .card p{margin:0 0 10px; font-size:14px; color:var(--soft)}
+  .card p:last-child{margin-bottom:0}
+  .formula-big{
+    font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:16px; color:var(--text);
+    background:var(--panel2); border:1px solid var(--border); border-radius:10px;
+    padding:16px 18px; text-align:center; margin:14px 0; overflow-x:auto; white-space:nowrap;
+  }
+  .vars{list-style:none; padding:0; margin:10px 0 0; display:flex; flex-direction:column; gap:7px; font-size:13.5px}
+  .vars li{display:flex; gap:10px; align-items:baseline}
+  .vars .sym{font-family:"SF Mono",monospace; color:var(--accent); min-width:62px; font-weight:700}
+  .vars .desc{color:var(--soft)}
+  .note{background:rgba(88,166,255,.07); border-left:3px solid var(--accent); padding:11px 15px; border-radius:0 6px 6px 0; font-size:13.5px; color:var(--soft); margin-top:14px}
+  .note.warn{background:rgba(250,204,21,.07); border-left-color:var(--sma)}
+
+  .steps{counter-reset:s; display:flex; flex-direction:column; gap:12px; margin-top:6px}
+  .step{display:flex; gap:13px; font-size:14px; color:var(--soft)}
+  .step .num{counter-increment:s; flex:0 0 26px; height:26px; border-radius:50%; background:var(--accent); color:#04121f; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center}
+  .step .num::before{content:counter(s)}
+  .step b{color:var(--text)}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+
+  table.tbl{width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; overflow:hidden; border-radius:8px}
+  .tbl th,.tbl td{border:1px solid var(--border); padding:7px 9px; text-align:center}
+  .tbl th{background:var(--panel2); color:var(--muted); font-weight:600}
+  .tbl td.f{font-family:"SF Mono",ui-monospace,Menlo,monospace; text-align:left; color:var(--soft); white-space:nowrap}
+  .tbl td.r{font-weight:700}
+  .tbl tr.hl{background:rgba(88,166,255,.10)}
+  .gain{color:var(--up); font-weight:600} .loss{color:var(--down); font-weight:600}
+  .tblscroll{overflow-x:auto}
+  .resbox{background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:12px 16px; margin-top:12px; font-family:"SF Mono",monospace; font-size:14px; line-height:1.9}
+
+  /* Use-case / chart */
+  .usecase-h{font-size:17px; font-weight:700; margin:26px 0 6px; display:flex; align-items:center; gap:8px; border-top:1px solid var(--border); padding-top:22px}
+  .usecase-sub{color:var(--muted); font-size:13px; margin:0 0 14px}
+  .controls{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:18px; margin-bottom:14px}
+  .field{display:flex; align-items:center; gap:8px}
+  .field label{font-size:13px; color:var(--muted)}
+  .field .dot{width:14px; height:3px; border-radius:2px; display:inline-block}
+  input[type=number]{width:64px; background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:6px 8px; font-size:14px; font-family:inherit}
+  input[type=number]:focus{outline:none; border-color:var(--accent)}
+  .spacer{flex:1}
+  button.btn{background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; transition:.15s; font-family:inherit}
+  button.btn:hover{border-color:var(--accent); color:var(--accent)}
+  button.btn.primary{background:var(--accent); color:#04121f; border-color:var(--accent)}
+  button.btn.primary:hover{opacity:.9; color:#04121f}
+  .chartcard{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:8px; margin-bottom:14px}
+  canvas{display:block; width:100%; height:440px; border-radius:8px; cursor:grab}
+  canvas:active{cursor:grabbing}
+  .scrollbar{-webkit-appearance:none; appearance:none; width:100%; height:8px; margin:10px 2px 2px; background:var(--panel2); border:1px solid var(--border); border-radius:6px; cursor:pointer}
+  .scrollbar::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:60px; height:14px; border-radius:7px; background:var(--accent); cursor:grab; margin-top:-1px}
+  .scrollbar::-moz-range-thumb{width:60px; height:14px; border:none; border-radius:7px; background:var(--accent); cursor:grab}
+  .calc{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px 18px; min-height:80px}
+  .calc .head{font-size:13px; color:var(--muted); margin-bottom:8px; display:flex; gap:14px; flex-wrap:wrap}
+  .calc .head b{color:var(--text)}
+  .calc .formula{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:14px; background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:12px 14px; overflow-x:auto; white-space:nowrap}
+  .calc .desc{font-size:13px; color:var(--muted); margin-top:10px}
+  .hl-up{color:var(--up); font-weight:700} .hl-down{color:var(--down); font-weight:700}
+  .hl-sma{color:var(--sma)} .hl-ema{color:var(--ema)} .hl-fast{color:var(--fast)} .hl-slow{color:var(--slow)} .hl-rsi{color:var(--rsi)}
+  .hint{font-size:12px; color:var(--muted); text-align:center; margin-top:10px}
+  /* visuals ในส่วนสอน */
+  .visual{background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:14px 14px 10px; margin:14px 0}
+  .visual svg{display:block; width:100%; height:auto}
+  .vtitle{font-size:12.5px; font-weight:700; text-align:center; margin-bottom:6px; color:var(--soft)}
+  .vcap{font-size:12px; color:var(--muted); text-align:center; margin-top:8px; line-height:1.7}
+  .vrow{display:flex; gap:12px; flex-wrap:wrap}
+  .vrow .visual{flex:1; min-width:210px; margin:14px 0 0}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:9px 8px 11px; font-size:12.5px; color:var(--soft)}
+  .legend .it{display:flex; align-items:center; gap:7px}
+  .legend .ln{width:22px; border-top:3px solid; display:inline-block; height:0}
+  .legend .cs{display:inline-flex; gap:2px}
+  .legend .cs span{width:6px; height:13px; border-radius:2px; display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📈 Indicator Visualizer</h1>
+  <p class="sub">เรียนรู้ Indicator จากศูนย์ — เริ่มจากที่มาและหลักการ → ดูวิธีคำนวณทีละขั้น → แล้วจึงดูการใช้งานจริงบนกราฟ</p>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- ส่วนสอน: หลักการ + คำนวณทีละขั้น -->
+  <div class="teach" id="teach"></div>
+
+  <!-- ส่วน use case จริงบนกราฟ -->
+  <div class="usecase-h">📊 ลองใช้จริงบนกราฟ <span style="font-size:12px;font-weight:600;color:var(--muted)">(Use Case)</span></div>
+  <p class="usecase-sub">ปรับค่า · กด ▶ ดู indicator ค่อยๆ เกิดทีละแท่ง · เลื่อนเมาส์บนกราฟเพื่อดูการคำนวณของแท่งนั้นแบบสด</p>
+  <div class="controls" id="controls"></div>
+  <div class="chartcard"><div class="legend" id="legend"></div><canvas id="chart"></canvas>
+    <input type="range" id="scrollbar" class="scrollbar" min="0" value="0" step="1" aria-label="เลื่อนกราฟซ้าย-ขวา"></div>
+  <div class="calc" id="calc"></div>
+  <div class="hint">💡 เลื่อนเมาส์บนกราฟเพื่อดูการคำนวณของแต่ละแท่ง · ลากกราฟ / สกอลล์เมาส์ / ใช้แถบด้านล่าง เพื่อเลื่อนซ้าย-ขวา (มี 200 แท่ง แสดงทีละ 60)</div>
+</div>
+
+<script>
+//==================================================================
+// ค่าตั้งต้นของแต่ละ indicator
+//==================================================================
+const TABS = {
+  sma:   { name:'SMA',       params:[{key:'period',label:'Period',def:5, min:2,max:40}] },
+  ema:   { name:'EMA',       params:[{key:'period',label:'Period',def:10,min:2,max:40}] },
+  cross: { name:'EMA Cross', params:[
+            {key:'fast',label:'EMA เร็ว',def:12,min:2,max:40,dot:'--fast'},
+            {key:'slow',label:'EMA ช้า', def:26,min:3,max:60,dot:'--slow'} ] },
+  rsi:   { name:'RSI',       params:[{key:'period',label:'Period',def:14,min:2,max:40,dot:'--rsi'}] },
+  macd:  { name:'MACD',      params:[
+            {key:'fast',  label:'EMA เร็ว', def:12,min:2,max:40,dot:'--fast'},
+            {key:'slow',  label:'EMA ช้า',  def:26,min:3,max:60,dot:'--slow'},
+            {key:'signal',label:'Signal',  def:9, min:2,max:30,dot:'--sma'} ] },
+};
+// วิดีโอ Manim ประกอบแต่ละ indicator (สไตล์ 3Blue1Brown)
+const VIDEOS = {
+  sma:'indicator-videos/sma.mp4', ema:'indicator-videos/ema.mp4', cross:'indicator-videos/cross.mp4',
+  rsi:'indicator-videos/rsi.mp4', macd:'indicator-videos/macd.mp4',
+};
+const state = { tab:'sma', params:{}, data:[], hover:-1, reveal:0, animating:false, timer:null, view:{start:0, count:60} };
+for(const k in TABS){ state.params[k]={}; TABS[k].params.forEach(p=>state.params[k][p.key]=p.def); }
+
+//==================================================================
+// ข้อมูลตัวอย่างสำหรับกราฟ (random walk OHLC)
+//==================================================================
+function generateData(n=200){
+  const d=[]; let price=100;
+  for(let i=0;i<n;i++){
+    const open=price;
+    const change=(Math.random()-0.48)*4.2;
+    let close=open+change; if(close<2) close=2;
+    const high=Math.max(open,close)+Math.random()*1.8;
+    const low =Math.min(open,close)-Math.random()*1.8;
+    d.push({open,high,low,close}); price=close;
+  }
+  return d;
+}
+
+//==================================================================
+// สูตรคำนวณ
+//==================================================================
+function calcSMA(data,p){
+  const out=Array(data.length).fill(null);
+  for(let i=p-1;i<data.length;i++){ let s=0; for(let j=i-p+1;j<=i;j++) s+=data[j].close; out[i]=s/p; }
+  return out;
+}
+function calcEMA(data,p){
+  const out=Array(data.length).fill(null); const k=2/(p+1);
+  let seed=0; for(let j=0;j<p;j++) seed+=data[j].close; seed/=p; out[p-1]=seed;
+  for(let i=p;i<data.length;i++) out[i]=data[i].close*k+out[i-1]*(1-k);
+  return out;
+}
+function calcRSI(data,p){
+  const out=Array(data.length).fill(null), detail=Array(data.length).fill(null);
+  let g=0,l=0;
+  for(let i=1;i<=p;i++){ const c=data[i].close-data[i-1].close; if(c>=0)g+=c; else l-=c; }
+  let avgG=g/p, avgL=l/p;
+  const rsiVal=(aG,aL)=> aL===0?100:(aG===0?0:100-100/(1+aG/aL));
+  out[p]=rsiVal(avgG,avgL); detail[p]={avgG,avgL};
+  for(let i=p+1;i<data.length;i++){
+    const c=data[i].close-data[i-1].close; const gain=c>0?c:0, loss=c<0?-c:0;
+    avgG=(avgG*(p-1)+gain)/p; avgL=(avgL*(p-1)+loss)/p;
+    out[i]=rsiVal(avgG,avgL); detail[i]={avgG,avgL};
+  }
+  return {out,detail};
+}
+function findCrosses(fast,slow){
+  const c=[];
+  for(let i=1;i<fast.length;i++){
+    if(fast[i]==null||slow[i]==null||fast[i-1]==null||slow[i-1]==null) continue;
+    if(fast[i-1]<=slow[i-1] && fast[i]>slow[i]) c.push({i,type:'golden'});
+    if(fast[i-1]>=slow[i-1] && fast[i]<slow[i]) c.push({i,type:'death'});
+  }
+  return c;
+}
+function calcMACD(data,f,s,sig){
+  const emaF=calcEMA(data,f), emaS=calcEMA(data,s);
+  const macd=data.map((_,i)=> (emaF[i]!=null&&emaS[i]!=null)? emaF[i]-emaS[i] : null);
+  const signal=Array(data.length).fill(null);
+  const start=macd.findIndex(v=>v!=null);
+  if(start>=0 && start+sig-1<data.length){
+    let seed=0; for(let j=start;j<start+sig;j++) seed+=macd[j]; seed/=sig;
+    signal[start+sig-1]=seed; const k=2/(sig+1);
+    for(let i=start+sig;i<data.length;i++) signal[i]=macd[i]*k+signal[i-1]*(1-k);
+  }
+  const hist=data.map((_,i)=> (macd[i]!=null&&signal[i]!=null)? macd[i]-signal[i] : null);
+  return {macd,signal,hist,emaF,emaS};
+}
+
+//==================================================================
+// ส่วนสอน — เนื้อหา "ที่มา/หลักการ + คำนวณทีละขั้น" ของแต่ละ tab
+//==================================================================
+function tableSMA(){
+  const ex=[10,12,11,13,14,16,15,17], N=5; let rows='';
+  ex.forEach((p,i)=>{
+    let calc,res='—';
+    if(i>=N-1){ const w=ex.slice(i-N+1,i+1); const s=w.reduce((a,b)=>a+b,0);
+      calc=`(${w.join(' + ')}) / ${N} = ${s}/${N}`; res=(s/N).toFixed(1);
+    } else calc='<span class="muted">ยังไม่ครบ '+N+' แท่ง</span>';
+    rows+=`<tr><td>${i+1}</td><td>${p}</td><td class="f">${calc}</td><td class="r">${res}</td></tr>`;
+  });
+  return `<div class="tblscroll"><table class="tbl"><tr><th>แท่งที่</th><th>ราคาปิด</th><th>การคำนวณ SMA(5)</th><th>SMA</th></tr>${rows}</table></div>`;
+}
+function tableEMA(){
+  const ex=[10,11,12,13,14,15], N=3, k=2/(N+1); let rows='', prev=null;
+  ex.forEach((p,i)=>{
+    let calc,res='—';
+    if(i<N-1){ calc='<span class="muted">รอตั้งค่าเริ่มต้น (seed)</span>'; }
+    else if(i===N-1){ prev=(ex[0]+ex[1]+ex[2])/3; calc=`seed = SMA(3) = (10+11+12)/3`; res=prev.toFixed(1); }
+    else { const e=p*k+prev*(1-k); calc=`${p}×${k} + ${prev.toFixed(1)}×${1-k}`; res=e.toFixed(1); prev=e; }
+    rows+=`<tr><td>${i+1}</td><td>${p}</td><td class="f">${calc}</td><td class="r">${res}</td></tr>`;
+  });
+  return `<div class="tblscroll"><table class="tbl"><tr><th>แท่งที่</th><th>ราคาปิด</th><th>การคำนวณ EMA(3) · α=0.5</th><th>EMA</th></tr>${rows}</table></div>`;
+}
+function tableRSI(){
+  const ex=[44.34,44.09,44.15,43.61,44.33,44.83,45.10,45.42,45.84,46.08,45.89,46.03,45.61,46.28,46.28];
+  const N=14; let rows='', sg=0, sl=0;
+  for(let i=1;i<ex.length;i++){
+    const ch=ex[i]-ex[i-1]; const gain=ch>0?ch:0, loss=ch<0?-ch:0; sg+=gain; sl+=loss;
+    rows+=`<tr><td>${i+1}</td><td>${ex[i].toFixed(2)}</td><td class="${ch>=0?'gain':'loss'}">${ch>=0?'+':''}${ch.toFixed(2)}</td>
+      <td class="gain">${gain?gain.toFixed(2):'–'}</td><td class="loss">${loss?loss.toFixed(2):'–'}</td></tr>`;
+  }
+  const avgG=sg/N, avgL=sl/N, rs=avgG/avgL, rsi=100-100/(1+rs);
+  const table=`<div class="tblscroll"><table class="tbl">
+    <tr><th>แท่งที่</th><th>ราคาปิด</th><th>เปลี่ยนแปลง</th><th>Gain (ขึ้น)</th><th>Loss (ลง)</th></tr>${rows}</table></div>`;
+  const res=`<div class="resbox">
+    รวม Gain ทั้ง ${N} แท่ง = <b class="gain">${sg.toFixed(2)}</b> &nbsp;→&nbsp; Avg Gain = ${sg.toFixed(2)}/${N} = <b class="gain">${avgG.toFixed(4)}</b><br>
+    รวม Loss ทั้ง ${N} แท่ง = <b class="loss">${sl.toFixed(2)}</b> &nbsp;→&nbsp; Avg Loss = ${sl.toFixed(2)}/${N} = <b class="loss">${avgL.toFixed(4)}</b><br>
+    RS = Avg Gain / Avg Loss = ${avgG.toFixed(4)} / ${avgL.toFixed(4)} = <b>${rs.toFixed(3)}</b><br>
+    <span class="hl-rsi">RSI</span> = 100 − 100/(1 + ${rs.toFixed(3)}) = <b class="hl-rsi" style="font-size:16px">${rsi.toFixed(2)}</b></div>`;
+  return table+res;
+}
+function tableMACD(){
+  const ex=[100,101,99,98,100,102,101,103,105,104,106,108,107,105,104,106,108,110,112,111,113,115,114,116,118,117,119,121,120,122,121,119,118,120,122,124,123,125,127,126];
+  const f=12,s=26,sig=9;
+  const data=ex.map(c=>({close:c}));
+  const {macd,signal,hist,emaF,emaS}=calcMACD(data,f,s,sig);
+  const cell=v=> v==null?'<span class="muted">–</span>':v.toFixed(2);
+  const startRow=macd.findIndex(v=>v!=null); // แท่งแรกที่ MACD เริ่มมีค่า (= แท่งที่ 26)
+  let rows='';
+  ex.forEach((c,i)=>{ if(i<startRow) return; const hcls=hist[i]==null?'':(hist[i]>=0?'gain':'loss');
+    rows+=`<tr><td>${i+1}</td><td>${c}</td><td>${cell(emaF[i])}</td><td>${cell(emaS[i])}</td><td class="r">${cell(macd[i])}</td><td>${cell(signal[i])}</td><td class="r ${hcls}">${cell(hist[i])}</td></tr>`; });
+  return `<div class="tblscroll"><table class="tbl"><tr><th>แท่ง</th><th>ราคา</th><th>EMA(12)</th><th>EMA(26)</th><th>MACD</th><th>Signal(9)</th><th>Hist</th></tr>${rows}</table></div>`;
+}
+
+// ภาพประกอบ (inline SVG) — ใช้ style="" สำหรับสี เพราะ presentation attribute ไม่รองรับ var()
+const SVG = {
+  smaSmooth:`<div class="visual">
+    <div class="vtitle">ทำไมต้องมี Moving Average?</div>
+    <svg viewBox="0 0 320 100">
+      <polyline points="8,62 26,40 44,70 62,42 80,74 98,46 116,66 134,38 152,72 170,44 188,64 206,40 224,70 242,46 260,66 278,42 296,60 312,44" style="fill:none;stroke:var(--muted);stroke-width:1.6;opacity:.65"/>
+      <polyline points="8,58 44,56 80,55 116,54 152,53 188,52 224,51 260,50 296,49 312,48" style="fill:none;stroke:var(--sma);stroke-width:3;stroke-linecap:round;stroke-linejoin:round"/>
+    </svg>
+    <div class="vcap"><span style="color:var(--muted)">━ ราคาจริง (เหวี่ยงเป็น noise)</span> &nbsp;·&nbsp; <span style="color:var(--sma)">━ SMA (เรียบ เห็นแนวโน้ม)</span></div>
+  </div>`,
+  smaWeights:`<div class="visual">
+    <div class="vtitle">น้ำหนักของแต่ละแท่งใน SMA</div>
+    <svg viewBox="0 0 280 92">
+      ${[0,1,2,3,4].map(i=>`<rect x="${22+i*50}" y="20" width="34" height="52" rx="3" style="fill:var(--sma);opacity:.85"/>`).join('')}
+      <line x1="8" y1="72" x2="272" y2="72" style="stroke:var(--border)"/>
+      <text x="140" y="88" text-anchor="middle" font-size="10" style="fill:var(--muted)">เก่าสุด ◄——————► ล่าสุด</text>
+    </svg>
+    <div class="vcap">ทุกแท่งสูงเท่ากัน = ให้ความสำคัญเท่ากันหมด ไม่ว่าจะเก่าหรือใหม่</div>
+  </div>`,
+  emaCompare:`<div class="vrow">
+    <div class="visual" style="margin-top:0"><div class="vtitle" style="color:var(--sma)">SMA — น้ำหนักเท่ากัน</div>
+      <svg viewBox="0 0 240 92">
+        ${[0,1,2,3,4].map(i=>`<rect x="${16+i*44}" y="22" width="30" height="48" rx="3" style="fill:var(--sma);opacity:.8"/>`).join('')}
+        <line x1="6" y1="70" x2="234" y2="70" style="stroke:var(--border)"/>
+        <text x="120" y="86" text-anchor="middle" font-size="10" style="fill:var(--muted)">เก่า ◄————► ใหม่</text>
+      </svg></div>
+    <div class="visual" style="margin-top:0"><div class="vtitle" style="color:var(--ema)">EMA — ล่าสุดหนักสุด</div>
+      <svg viewBox="0 0 240 92">
+        ${[12,20,31,45,62].map((h,i)=>`<rect x="${16+i*44}" y="${70-h}" width="30" height="${h}" rx="3" style="fill:var(--ema);opacity:.85"/>`).join('')}
+        <line x1="6" y1="70" x2="234" y2="70" style="stroke:var(--border)"/>
+        <text x="120" y="86" text-anchor="middle" font-size="10" style="fill:var(--muted)">เก่า ◄————► ใหม่</text>
+      </svg></div>
+  </div>`,
+  emaFast:`<div class="visual">
+    <div class="vtitle">เมื่อราคากระโดดขึ้น — ใครไล่ตามไวกว่า?</div>
+    <svg viewBox="0 0 320 110">
+      <polyline points="10,80 95,80 120,80 132,32 310,32" style="fill:none;stroke:var(--muted);stroke-width:1.8;opacity:.65"/>
+      <polyline points="10,80 95,80 132,77 170,64 220,50 270,42 310,38" style="fill:none;stroke:var(--sma);stroke-width:2.4"/>
+      <polyline points="10,80 95,80 132,66 170,46 220,40 270,36 310,34" style="fill:none;stroke:var(--ema);stroke-width:2.4"/>
+    </svg>
+    <div class="vcap"><span style="color:var(--muted)">━ ราคา</span> &nbsp; <span style="color:var(--ema)">━ EMA (ไวกว่า)</span> &nbsp; <span style="color:var(--sma)">━ SMA (ช้ากว่า)</span></div>
+  </div>`,
+  crossDiagram:`<div class="visual">
+    <div class="vtitle">จุดตัดของเส้นเร็ว–เส้นช้า</div>
+    <svg viewBox="0 0 320 150">
+      <polyline points="10,96 80,90 150,82 220,76 300,70" style="fill:none;stroke:var(--slow);stroke-width:2.6"/>
+      <polyline points="10,122 60,102 95,84 130,58 175,48 215,60 255,84 300,110" style="fill:none;stroke:var(--fast);stroke-width:2.6"/>
+      <circle cx="92" cy="86" r="6" style="fill:none;stroke:var(--up);stroke-width:2"/>
+      <path d="M92,56 l-6,12 l12,0 z" style="fill:var(--up)"/>
+      <text x="92" y="48" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--up)">Golden</text>
+      <circle cx="247" cy="80" r="6" style="fill:none;stroke:var(--down);stroke-width:2"/>
+      <path d="M247,112 l-6,-12 l12,0 z" style="fill:var(--down)"/>
+      <text x="247" y="130" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--down)">Death</text>
+    </svg>
+    <div class="vcap"><span style="color:var(--fast)">━ เส้นเร็ว</span> ตัด <span style="color:var(--slow)">━ เส้นช้า</span> &nbsp;·&nbsp; ตัดขึ้น=สัญญาณซื้อ, ตัดลง=สัญญาณขาย</div>
+  </div>`,
+  rsiGauge:`<div class="visual">
+    <div class="vtitle">มาตรวัด RSI (0–100)</div>
+    <svg viewBox="0 0 320 92">
+      <rect x="10" y="34" width="90" height="22" rx="4" style="fill:var(--up);opacity:.7"/>
+      <rect x="100" y="34" width="120" height="22" style="fill:var(--muted);opacity:.3"/>
+      <rect x="220" y="34" width="90" height="22" rx="4" style="fill:var(--down);opacity:.7"/>
+      ${[0,30,50,70,100].map(v=>`<text x="${10+3*v}" y="72" text-anchor="middle" font-size="11" style="fill:var(--muted)">${v}</text>`).join('')}
+      <path d="M220,26 l-7,-13 l14,0 z" style="fill:var(--text)"/>
+      <text x="262" y="24" font-size="10.5" style="fill:var(--soft)">≈ เริ่มเข้าเขต Overbought</text>
+    </svg>
+    <div class="vcap"><span style="color:var(--up)">0–30 Oversold (ขายมากไป)</span> · <span style="color:var(--muted)">30–70 ปกติ</span> · <span style="color:var(--down)">70–100 Overbought (ซื้อมากไป)</span></div>
+  </div>`,
+  macdDiagram:`<div class="visual">
+    <div class="vtitle">3 องค์ประกอบของ MACD</div>
+    <svg viewBox="0 0 320 140">
+      <line x1="12" y1="74" x2="308" y2="74" style="stroke:var(--border)"/>
+      ${[-30,-34,-28,-18,-7,6,17,26,30,24,13,4].map((h,i)=>{const x=24+i*24,y=h>=0?74-h:74;return `<rect x="${x-7}" y="${y}" width="14" height="${Math.abs(h)}" rx="1.5" style="fill:var(${h>=0?'--up':'--down'});opacity:.5"/>`;}).join('')}
+      <polyline points="${[-26,-30,-24,-14,-3,9,19,27,30,25,16,8].map((v,i)=>`${24+i*24},${74-v}`).join(' ')}" style="fill:none;stroke:var(--ema);stroke-width:2.4"/>
+      <polyline points="${[-20,-24,-25,-22,-15,-6,4,13,20,23,21,16].map((v,i)=>`${24+i*24},${74-v}`).join(' ')}" style="fill:none;stroke:var(--sma);stroke-width:2.4"/>
+    </svg>
+    <div class="vcap"><span style="color:var(--ema)">━ MACD line</span> · <span style="color:var(--sma)">━ Signal line</span> · <span style="color:var(--up)">▮</span>/<span style="color:var(--down)">▮</span> Histogram &nbsp;·&nbsp; MACD ตัดขึ้นเหนือ Signal = สัญญาณซื้อ</div>
+  </div>`,
+};
+
+const TEACH = {
+  sma:()=>`
+    <div class="card">
+      <h2>📖 ที่มาและหลักการ <span class="pill">SMA</span></h2>
+      <div class="fullname">SMA — Simple Moving Average <small>ค่าเฉลี่ยเคลื่อนที่อย่างง่าย</small></div>
+      <p>ราคาหุ้นในแต่ละวันเหวี่ยงขึ้นลงตลอดเวลา ทำให้ดู "ทิศทางจริง" ยาก เครื่องมือ <b>Moving Average (ค่าเฉลี่ยเคลื่อนที่)</b> เกิดมาเพื่อ <b>กรองสัญญาณรบกวน (noise)</b> ออก แล้วเหลือไว้แต่แนวโน้ม</p>
+      <p><b>Simple</b> แปลว่า "เรียบง่าย" — ให้น้ำหนัก <b>ทุกแท่งเท่ากันหมด</b> แล้วหาค่าเฉลี่ยตรงๆ ส่วนคำว่า <b>Moving</b> มาจากการที่ทุกแท่งใหม่ เราจะ "เพิ่มราคาล่าสุด ตัดราคาเก่าสุดทิ้ง" หน้าต่างการเฉลี่ยจึง <i>เลื่อน</i> ไปเรื่อยๆ</p>
+      ${SVG.smaSmooth}
+      <div class="formula-big">SMA(N) = ( P₁ + P₂ + … + P<sub>N</sub> ) / N</div>
+      <ul class="vars">
+        <li><span class="sym">P</span><span class="desc"><b>ราคาปิด (Close)</b> ของแต่ละแท่ง — ใช้ราคาปิดเพราะเป็นข้อสรุปของแรงซื้อขายทั้งแท่ง</span></li>
+        <li><span class="sym">N</span><span class="desc">จำนวนแท่งย้อนหลังที่นำมาเฉลี่ย (เช่น 5 = เฉลี่ย 5 แท่งล่าสุด)</span></li>
+      </ul>
+      ${SVG.smaWeights}
+      <div class="note warn">⚖️ ยิ่ง N มาก เส้นยิ่งเรียบและช้า (มองภาพใหญ่) · ยิ่ง N น้อย เส้นยิ่งไวและเหวี่ยงตามราคา (มองระยะสั้น)</div>
+    </div>
+    <div class="card">
+      <h2>🧮 คำนวณทีละขั้น <span class="pill">ตัวอย่าง N = 5</span></h2>
+      <p>สมมติมีราคาปิด 8 แท่ง แล้วคำนวณ SMA(5) — สังเกตว่ากว่าจะเริ่มมีค่าได้ ต้องรอให้ครบ 5 แท่งก่อน:</p>
+      <div class="steps">
+        <div class="step"><div class="num"></div><div>รอให้มีราคาปิดครบ <b>5 แท่ง</b> ก่อน (แท่งที่ 1–4 ยังคำนวณไม่ได้)</div></div>
+        <div class="step"><div class="num"></div><div>ที่แท่งที่ 5: บวกราคาปิด 5 แท่งล่าสุด → <span class="mono">10+12+11+13+14 = 60</span></div></div>
+        <div class="step"><div class="num"></div><div>หารด้วย 5 → <span class="mono">60 / 5 = <b>12.0</b></span> นี่คือจุดแรกของเส้น SMA</div></div>
+        <div class="step"><div class="num"></div><div>พอมีแท่งที่ 6: <b>เพิ่ม</b> ราคาใหม่ (16) <b>ตัด</b> ราคาเก่าสุด (10) ออก → หน้าต่างเลื่อนไป 1 ช่อง</div></div>
+      </div>
+      ${tableSMA()}
+      <div class="note">📌 จุดสำคัญ: SMA "เกิดทีหลังราคาเสมอ" เพราะต้องรอข้อมูลครบ N แท่ง — นี่คือสาเหตุที่ทุก indicator มี <b>ดีเลย์ (lag)</b></div>
+    </div>`,
+
+  ema:()=>`
+    <div class="card">
+      <h2>📖 ที่มาและหลักการ <span class="pill">EMA</span></h2>
+      <div class="fullname">EMA — Exponential Moving Average <small>ค่าเฉลี่ยเคลื่อนที่แบบถ่วงน้ำหนักเอ็กซ์โพเนนเชียล</small></div>
+      <p>SMA มีจุดอ่อนอย่างหนึ่ง: มัน <b>ช้า</b> เพราะให้น้ำหนักราคาเมื่อ 20 วันก่อน "เท่ากับ" ราคาวันนี้ ทั้งที่ราคาล่าสุดควรสำคัญกว่า</p>
+      <p><b>EMA (Exponential Moving Average)</b> แก้ปัญหานี้โดย <b>ให้น้ำหนักราคาล่าสุดมากกว่า</b> ราคายิ่งเก่ายิ่งจางหายไปแบบทวีคูณ (exponential) ผลคือ EMA <b>วิ่งตามราคาไวกว่า SMA</b></p>
+      ${SVG.emaCompare}
+      <div class="formula-big">EMA = ราคาปิด × α &nbsp;+&nbsp; EMA<sub>ก่อนหน้า</sub> × (1 − α)<br><span style="color:var(--muted);font-size:14px">โดย &nbsp; α = 2 / (N + 1)</span></div>
+      <ul class="vars">
+        <li><span class="sym">α (alpha)</span><span class="desc"><b>ตัวถ่วงน้ำหนัก</b> — บอกว่า "ราคาวันนี้" มีอิทธิพลกี่ % ยิ่ง N น้อย α ยิ่งมาก ยิ่งไว</span></li>
+        <li><span class="sym">1 − α</span><span class="desc">น้ำหนักที่ยกให้ "ความทรงจำ" ของ EMA วันก่อน (สะสมราคาเก่าทั้งหมดไว้แล้ว)</span></li>
+        <li><span class="sym">seed</span><span class="desc">ค่าเริ่มต้นของ EMA ตัวแรก นิยมใช้ SMA เป็นจุดตั้งต้น</span></li>
+      </ul>
+      ${SVG.emaFast}
+      <div class="note">🔎 ลองคิดดู: ถ้า N=10 → α = 2/11 ≈ 0.182 แปลว่าราคาปิดวันนี้ถูกให้น้ำหนัก 18.2% ที่เหลือ 81.8% มาจากอดีตที่สะสมไว้</div>
+    </div>
+    <div class="card">
+      <h2>🧮 คำนวณทีละขั้น <span class="pill">ตัวอย่าง N = 3 → α = 0.5</span></h2>
+      <p>ใช้ N=3 เพื่อให้ α = 2/(3+1) = <b>0.5</b> พอดี ตัวเลขจะสวยและเข้าใจง่าย:</p>
+      <div class="steps">
+        <div class="step"><div class="num"></div><div>คำนวณ α ก่อน → <span class="mono">α = 2/(3+1) = 0.5</span> (ราคาวันนี้กับอดีตน้ำหนักเท่ากันที่ 50/50)</div></div>
+        <div class="step"><div class="num"></div><div>ตั้งค่าเริ่มต้น (seed) ที่แท่งที่ 3 = SMA 3 แท่งแรก → <span class="mono">(10+11+12)/3 = 11.0</span></div></div>
+        <div class="step"><div class="num"></div><div>แท่งที่ 4 (ราคา 13): <span class="mono">13×0.5 + 11×0.5 = <b>12.0</b></span></div></div>
+        <div class="step"><div class="num"></div><div>แท่งที่ 5 (ราคา 14): เอา EMA ตัวก่อน (12) มาใช้ต่อ → <span class="mono">14×0.5 + 12×0.5 = <b>13.0</b></span></div></div>
+      </div>
+      ${tableEMA()}
+      <div class="note">📌 สังเกตว่า EMA แต่ละตัว "ป้อนตัวเองกลับ" ไปคำนวณตัวถัดไป — ราคาเก่าจึงไม่หายไปทันที แต่ค่อยๆ จางลงเรื่อยๆ</div>
+    </div>`,
+
+  cross:()=>`
+    <div class="card">
+      <h2>📖 ที่มาและหลักการ <span class="pill">EMA Crossover</span></h2>
+      <div class="fullname">EMA Crossover — Exponential Moving Average Crossover <small>จุดตัดของเส้นค่าเฉลี่ย EMA สองเส้น</small></div>
+      <p>เส้น EMA เส้นเดียวบอกแค่แนวโน้ม แต่ถ้าเอา EMA <b>2 เส้นที่ความเร็วต่างกัน</b> มาวางซ้อนกัน เราจะอ่าน "จังหวะเปลี่ยนแนวโน้ม" ได้</p>
+      <p><span class="hl-fast">เส้นเร็ว (period น้อย)</span> ตอบสนองราคาปัจจุบันไว ส่วน <span class="hl-slow">เส้นช้า (period มาก)</span> สะท้อนแนวโน้มใหญ่ที่นิ่งกว่า เมื่อสองเส้นนี้ <b>ตัดกัน</b> แปลว่าโมเมนตัมระยะสั้นกำลังพลิกทิศเทียบกับระยะยาว</p>
+      <div class="formula-big">
+        <span class="hl-up">🟢 Golden Cross</span> : เส้นเร็ว <b>ตัดขึ้น</b> เหนือเส้นช้า → สัญญาณขาขึ้น<br>
+        <span class="hl-down">🔴 Death Cross</span> : เส้นเร็ว <b>ตัดลง</b> ใต้เส้นช้า → สัญญาณขาลง
+      </div>
+      ${SVG.crossDiagram}
+      <ul class="vars">
+        <li><span class="sym">12 / 26</span><span class="desc">คู่ยอดนิยมระยะกลาง (เป็นรากฐานของอินดิเคเตอร์ MACD)</span></li>
+        <li><span class="sym">50 / 200</span><span class="desc">คู่ระยะยาว นักลงทุนใช้ดูภาพใหญ่ของตลาด</span></li>
+      </ul>
+      <div class="note warn">⚠️ จุดตัดเป็นสัญญาณ "ตามหลัง" ราคา ในตลาด sideways (ออกข้าง) อาจให้สัญญาณหลอก (ตัดไปตัดมา) บ่อย — ควรใช้ร่วมกับเครื่องมืออื่นเสมอ</div>
+    </div>
+    <div class="card">
+      <h2>🧮 หลักการอ่านจุดตัด <span class="pill">ทีละขั้น</span></h2>
+      <div class="steps">
+        <div class="step"><div class="num"></div><div>คำนวณ EMA สองเส้นแยกกัน เช่น <span class="hl-fast">EMA 12</span> และ <span class="hl-slow">EMA 26</span> (วิธีเดียวกับแท็บ EMA)</div></div>
+        <div class="step"><div class="num"></div><div>ดูที่แต่ละแท่งว่า <b>เส้นเร็วอยู่เหนือหรือใต้</b> เส้นช้า</div></div>
+        <div class="step"><div class="num"></div><div>หาแท่งที่ "สถานะพลิก": แท่งก่อนเส้นเร็วอยู่<u>ใต้</u> แต่แท่งนี้ขึ้นมา<u>เหนือ</u> = <span class="hl-up">Golden Cross</span></div></div>
+        <div class="step"><div class="num"></div><div>กลับกัน แท่งก่อนอยู่<u>เหนือ</u> แท่งนี้ลงมา<u>ใต้</u> = <span class="hl-down">Death Cross</span></div></div>
+      </div>
+      <div class="note">📌 ตัวอย่างเป็นภาพชัดที่สุดเมื่อดูบนกราฟด้านล่าง ลองกด <b>🔄 สุ่มราคาใหม่</b> จนเจอชุดที่มีการกลับตัว แล้วสังเกตลูกศรเขียว/แดงที่จุดตัด</div>
+    </div>`,
+
+  rsi:()=>`
+    <div class="card">
+      <h2>📖 ที่มาและหลักการ <span class="pill">RSI</span></h2>
+      <div class="fullname">RSI — Relative Strength Index <small>ดัชนีกำลังสัมพัทธ์ (วัดแรงซื้อเทียบแรงขาย)</small></div>
+      <p><b>RSI (Relative Strength Index)</b> คิดค้นโดย J. Welles Wilder ปี 1978 ต่างจาก Moving Average ตรงที่มันไม่ได้วัด "ทิศทาง" แต่วัด <b>โมเมนตัม</b> — คือ "แรง" และ "ความเร็ว" ของการขึ้นลง</p>
+      <p>คำถามหลักของ RSI คือ: <i>"ช่วงที่ผ่านมา แรงซื้อ (วันที่ราคาขึ้น) กับแรงขาย (วันที่ราคาลง) อย่างไหนมากกว่ากัน?"</i> แล้วบีบคำตอบให้อยู่ในสเกล <b>0 ถึง 100</b></p>
+      <div class="formula-big">RS = Avg Gain / Avg Loss &nbsp;&nbsp;→&nbsp;&nbsp; RSI = 100 − 100/(1 + RS)</div>
+      ${SVG.rsiGauge}
+      <ul class="vars">
+        <li><span class="sym">Avg Gain</span><span class="desc">ค่าเฉลี่ยของ "ส่วนที่ขึ้น" ในช่วง N แท่ง</span></li>
+        <li><span class="sym">Avg Loss</span><span class="desc">ค่าเฉลี่ยของ "ส่วนที่ลง" ในช่วง N แท่ง</span></li>
+        <li><span class="sym">RS</span><span class="desc">Relative Strength = อัตราส่วนแรงขึ้นต่อแรงลง</span></li>
+      </ul>
+      <div class="note">🎯 การตีความ: <b class="hl-down">RSI &gt; 70</b> = Overbought (ซื้อมากเกินไป อาจพักตัว) · <b class="hl-up">RSI &lt; 30</b> = Oversold (ขายมากเกินไป อาจเด้ง) · ช่วง 30–70 = ปกติ</div>
+    </div>
+    <div class="card">
+      <h2>🧮 คำนวณทีละขั้น <span class="pill">ตัวอย่าง N = 14</span></h2>
+      <p>ตัวอย่างคลาสสิกของ Wilder — เริ่มจากแยก "ส่วนขึ้น (Gain)" กับ "ส่วนลง (Loss)" ของแต่ละแท่งก่อน:</p>
+      <div class="steps">
+        <div class="step"><div class="num"></div><div>หาผลต่างราคาปิดของแต่ละแท่งกับแท่งก่อนหน้า (เปลี่ยนแปลง = ปิดวันนี้ − ปิดเมื่อวาน)</div></div>
+        <div class="step"><div class="num"></div><div>แยกเป็น 2 กอง: ถ้า <span class="gain">บวก</span> ใส่ช่อง Gain, ถ้า <span class="loss">ลบ</span> ใส่ช่อง Loss (เก็บเป็นค่าบวก)</div></div>
+        <div class="step"><div class="num"></div><div>หาค่าเฉลี่ยแต่ละกองตลอด 14 แท่ง → ได้ Avg Gain กับ Avg Loss</div></div>
+        <div class="step"><div class="num"></div><div>หาร RS = Avg Gain ÷ Avg Loss แล้วแทนในสูตร RSI</div></div>
+      </div>
+      ${tableRSI()}
+      <div class="note">📌 ค่า RSI ≈ 70 หมายความว่าแรงขึ้นเฉลี่ยมากกว่าแรงลงเฉลี่ยราว 2.4 เท่า — กำลังเข้าเขต Overbought พอดี</div>
+    </div>`,
+
+  macd:()=>`
+    <div class="card">
+      <h2>📖 ที่มาและหลักการ <span class="pill">MACD</span></h2>
+      <div class="fullname">MACD — Moving Average Convergence Divergence <small>การลู่เข้า–ออกของค่าเฉลี่ยเคลื่อนที่</small></div>
+      <p><b>MACD (Moving Average Convergence Divergence)</b> คิดค้นโดย Gerald Appel เป็นการ <b>ต่อยอดจาก EMA Crossover</b> โดยตรง — แทนที่จะดูแค่ "เส้นตัดกันหรือยัง" MACD วัด <b>ระยะห่าง</b> ระหว่างเส้นเร็วกับเส้นช้าออกมาเป็นตัวเลข แล้ว plot ลงแผงล่าง</p>
+      <p>MACD ประกอบด้วย <b>3 ส่วน</b> ทำงานร่วมกัน:</p>
+      ${SVG.macdDiagram}
+      <div class="formula-big">
+        <span class="hl-ema">MACD line</span> = EMA(12) − EMA(26)<br>
+        <span class="hl-sma">Signal line</span> = EMA(9) ของ MACD line<br>
+        <span style="color:var(--up)">Histogram</span> = MACD line − Signal line
+      </div>
+      <ul class="vars">
+        <li><span class="sym">MACD</span><span class="desc">ระยะห่างของ EMA เร็ว–ช้า · <b>บวก</b> = เส้นเร็วอยู่เหนือ (ขาขึ้น), <b>ลบ</b> = อยู่ใต้ (ขาลง)</span></li>
+        <li><span class="sym">Signal</span><span class="desc">เส้น MACD ที่ถูกทำให้เรียบอีกชั้น ใช้เป็น "เส้นกระตุ้นสัญญาณ"</span></li>
+        <li><span class="sym">Hist</span><span class="desc">แท่งวัดโมเมนตัม — สูงขึ้น = แรงเร่ง, หดลง = แรงแผ่ว</span></li>
+      </ul>
+      <div class="note">🎯 สัญญาณหลัก: <b class="hl-up">MACD ตัดขึ้นเหนือ Signal</b> = ซื้อ · <b class="hl-down">MACD ตัดลงใต้ Signal</b> = ขาย · Histogram พลิกจากลบเป็นบวก = โมเมนตัมเริ่มกลับขึ้น</div>
+      <div class="note warn">⚠️ MACD ไม่มีขอบเขต (ไม่เหมือน RSI ที่ 0–100) ค่าจึงขึ้นกับราคาหุ้น — ใช้ดู "ทิศทางและโมเมนตัม" มากกว่าระดับ overbought/oversold</div>
+    </div>
+    <div class="card">
+      <h2>🧮 คำนวณทีละขั้น <span class="pill">ค่าจริง 12, 26, 9</span></h2>
+      <p>ใช้ค่ามาตรฐานจริง (เร็ว=12, ช้า=26, signal=9) บนราคา 40 แท่ง — ตารางแสดงเฉพาะช่วงที่ค่าครบแล้ว (ตั้งแต่แท่งที่ 26 ที่ EMA(26) เริ่มคำนวณได้):</p>
+      <div class="steps">
+        <div class="step"><div class="num"></div><div>คำนวณ <b>EMA(12)</b> และ <b>EMA(26)</b> ของราคาปิด (วิธีเดียวกับแท็บ EMA)</div></div>
+        <div class="step"><div class="num"></div><div><b>MACD = EMA(12) − EMA(26)</b> — เริ่มมีค่าที่แท่งที่ 26 (ต้องรอ EMA ช้าครบก่อน)</div></div>
+        <div class="step"><div class="num"></div><div><b>Signal = EMA(9) ของเส้น MACD</b> — ต้องรอ MACD สะสมครบ 9 ค่า จึงเริ่มที่แท่งที่ 34</div></div>
+        <div class="step"><div class="num"></div><div><b>Histogram = MACD − Signal</b> → ดูว่าเป็นบวก (เขียว) หรือลบ (แดง)</div></div>
+      </div>
+      ${tableMACD()}
+      <div class="note">📌 แท่งที่ 1–25 ถูกใช้ "สร้าง" EMA จึงไม่แสดงในตาราง · สังเกตช่วงที่ Histogram เปลี่ยนจาก <span class="loss">แดง (ลบ)</span> เป็น <span class="gain">เขียว (บวก)</span> = จุดที่ MACD ตัดขึ้นเหนือ Signal = สัญญาณซื้อ</div>
+    </div>`,
+};
+
+function renderTeach(){
+  const v = VIDEOS[state.tab];
+  const vcard = v ? `<div class="card vidcard"><div class="vh">🎬 <b>วิดีโออธิบาย ${TABS[state.tab].name}</b> — ดูภาพรวมก่อนลงรายละเอียด</div>
+    <video controls preload="metadata" playsinline src="${v}"></video></div>` : '';
+  document.getElementById('teach').innerHTML = vcard + TEACH[state.tab]();
+}
+
+//==================================================================
+// กราฟ (Canvas) — ส่วน use case
+//==================================================================
+const canvas=document.getElementById('chart'), ctx=canvas.getContext('2d');
+let CW=0,CH=0;
+function resize(){
+  const r=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  canvas.width=r.width*dpr; canvas.height=r.height*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  CW=r.width; CH=r.height; draw();
+}
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+function getOverlays(){
+  const d=state.data, P=state.params;
+  if(state.tab==='sma') return [{color:'--sma', label:`SMA(${P.sma.period})`, values:calcSMA(d,P.sma.period)}];
+  if(state.tab==='ema') return [
+    {color:'--ema', label:`EMA(${P.ema.period})`, values:calcEMA(d,P.ema.period)},
+    {color:'--sma', label:`SMA(${P.ema.period}) · เส้นเทียบ`, dash:true, values:calcSMA(d,P.ema.period)} ];
+  if(state.tab==='cross') return [
+    {color:'--fast', label:`EMA ${P.cross.fast} (เร็ว)`, values:calcEMA(d,P.cross.fast)},
+    {color:'--slow', label:`EMA ${P.cross.slow} (ช้า)`, values:calcEMA(d,P.cross.slow)} ];
+  if(state.tab==='macd') return [
+    {color:'--fast', label:`EMA ${P.macd.fast}`, dash:true, values:calcEMA(d,P.macd.fast)},
+    {color:'--slow', label:`EMA ${P.macd.slow}`, dash:true, values:calcEMA(d,P.macd.slow)} ];
+  return [];
+}
+function renderLegend(){
+  const el=document.getElementById('legend'); if(!el) return;
+  const items=[`<span class="it"><span class="cs"><span style="background:var(--up)"></span><span style="background:var(--down)"></span></span> แท่งเทียน (ราคา)</span>`];
+  getOverlays().forEach(o=>items.push(`<span class="it"><span class="ln" style="border-top-color:var(${o.color})${o.dash?';border-top-style:dashed':''}"></span> ${o.label}</span>`));
+  if(state.tab==='rsi') items.push(`<span class="it"><span class="ln" style="border-top-color:var(--rsi)"></span> RSI (แผงล่าง)</span>`);
+  if(state.tab==='macd') items.push(
+    `<span class="it"><span class="ln" style="border-top-color:var(--ema)"></span> MACD line</span>`,
+    `<span class="it"><span class="ln" style="border-top-color:var(--sma)"></span> Signal line</span>`,
+    `<span class="it"><span class="cs"><span style="background:var(--up)"></span><span style="background:var(--down)"></span></span> Histogram</span>`);
+  el.innerHTML=items.join('');
+}
+
+function draw(){
+  ctx.clearRect(0,0,CW,CH);
+  const data=state.data; if(!data.length) return;
+  const isRSI=state.tab==='rsi', isMACD=state.tab==='macd', hasLower=isRSI||isMACD, n=data.length, revealN=Math.min(state.reveal,n);
+  const padL=10,padR=58,padT=14,padB=24;
+  let priceTop=padT, priceBot, rsiTop, rsiBot;
+  if(hasLower){ const gap=28, usable=CH-padT-padB-gap; priceBot=priceTop+usable*0.62; rsiTop=priceBot+gap; rsiBot=CH-padB; }
+  else priceBot=CH-padB;
+  const left=padL,right=CW-padR;
+  // viewport: แสดงทีละ vc แท่ง เลื่อนซ้าย/ขวาได้ (cLo..cHi = แท่งที่มองเห็น, lLo..lHi = เผื่อเชื่อมเส้นที่ขอบ)
+  const vc=Math.min(state.view.count,n); let vs=Math.max(0,Math.min(state.view.start,n-vc)); state.view.start=vs;
+  const ve=vs+vc, cLo=Math.max(0,vs), cHi=Math.min(revealN,ve), lLo=Math.max(0,vs-1), lHi=Math.min(revealN,ve+1);
+  const step=(right-left)/vc, xFor=i=>left+(i-vs+0.5)*step;
+
+  let pmin=Infinity,pmax=-Infinity;
+  for(let i=cLo;i<cHi;i++){ pmin=Math.min(pmin,data[i].low); pmax=Math.max(pmax,data[i].high); }
+  const overlays=getOverlays();
+  overlays.forEach(o=>{ for(let i=cLo;i<cHi;i++){ const v=o.values[i]; if(v!=null){pmin=Math.min(pmin,v);pmax=Math.max(pmax,v);} } });
+  if(!isFinite(pmin)){ pmin=0; pmax=1; }
+  const pr=pmax-pmin||1; pmin-=pr*0.06; pmax+=pr*0.06;
+  const yP=v=>priceBot-(v-pmin)/(pmax-pmin)*(priceBot-priceTop);
+
+  ctx.font='11px -apple-system,sans-serif'; ctx.textBaseline='middle';
+  for(let g=0;g<=4;g++){ const v=pmin+(pmax-pmin)*g/4, y=yP(v);
+    ctx.strokeStyle=css('--border'); ctx.globalAlpha=.35; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke(); ctx.globalAlpha=1;
+    ctx.fillStyle=css('--muted'); ctx.textAlign='left'; ctx.fillText(v.toFixed(1),right+6,y); }
+
+  const active=state.animating?state.reveal-1:state.hover;
+  if(state.tab==='sma' && active>=0){
+    const p=state.params.sma.period;
+    if(active>=p-1){ const x1=xFor(active-p+1)-step/2, x2=xFor(active)+step/2;
+      ctx.fillStyle=css('--boxhi'); ctx.fillRect(x1,priceTop,x2-x1,priceBot-priceTop);
+      ctx.strokeStyle=css('--boxhi-b'); ctx.lineWidth=1.2; ctx.strokeRect(x1,priceTop,x2-x1,priceBot-priceTop); }
+  }
+  if(active>=0 && active<revealN){
+    ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(xFor(active),priceTop); ctx.lineTo(xFor(active),hasLower?rsiBot:priceBot); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  const cw=Math.max(2,step*0.62);
+  for(let i=cLo;i<cHi;i++){ const d=data[i], up=d.close>=d.open, col=up?css('--up'):css('--down'), x=xFor(i);
+    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,yP(d.high)); ctx.lineTo(x,yP(d.low)); ctx.stroke();
+    const yo=yP(d.open),yc=yP(d.close),top=Math.min(yo,yc),h=Math.max(1.5,Math.abs(yc-yo)); ctx.fillRect(x-cw/2,top,cw,h); }
+
+  overlays.forEach(o=>{ ctx.strokeStyle=css(o.color); ctx.lineWidth=2; ctx.globalAlpha=o.dash?0.7:1; ctx.setLineDash(o.dash?[6,5]:[]); ctx.beginPath(); let st=false;
+    for(let i=lLo;i<lHi;i++){ const v=o.values[i]; if(v==null){st=false;continue;} const x=xFor(i),y=yP(v);
+      if(!st){ctx.moveTo(x,y);st=true;}else ctx.lineTo(x,y);} ctx.stroke(); });
+  ctx.setLineDash([]); ctx.globalAlpha=1;
+
+  if(state.tab==='cross'){ const f=overlays[0].values,s=overlays[1].values;
+    findCrosses(f,s).forEach(c=>{ if(c.i<cLo||c.i>=cHi)return; const x=xFor(c.i),y=yP(f[c.i]),golden=c.type==='golden';
+      ctx.fillStyle=golden?css('--up'):css('--down'); ctx.beginPath();
+      if(golden){ctx.moveTo(x,y-14);ctx.lineTo(x-5,y-4);ctx.lineTo(x+5,y-4);} else {ctx.moveTo(x,y+14);ctx.lineTo(x-5,y+4);ctx.lineTo(x+5,y+4);}
+      ctx.closePath(); ctx.fill(); }); }
+
+  if(isRSI){ const yR=v=>rsiBot-(v/100)*(rsiBot-rsiTop);
+    ctx.fillStyle='rgba(239,83,80,.10)'; ctx.fillRect(left,yR(100),right-left,yR(70)-yR(100));
+    ctx.fillStyle='rgba(38,166,154,.10)'; ctx.fillRect(left,yR(30),right-left,yR(0)-yR(30));
+    [[70,'--down'],[50,'--muted'],[30,'--up']].forEach(([lv,c])=>{
+      ctx.strokeStyle=css(c); ctx.globalAlpha=.5; ctx.setLineDash([5,4]); ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(left,yR(lv)); ctx.lineTo(right,yR(lv)); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+      ctx.fillStyle=css(c); ctx.textAlign='left'; ctx.fillText(lv,right+6,yR(lv)); });
+    const rs=calcRSI(data,state.params.rsi.period).out;
+    ctx.strokeStyle=css('--rsi'); ctx.lineWidth=2; ctx.beginPath(); let st=false;
+    for(let i=lLo;i<lHi;i++){ const v=rs[i]; if(v==null){st=false;continue;} const x=xFor(i),y=yR(v);
+      if(!st){ctx.moveTo(x,y);st=true;}else ctx.lineTo(x,y);} ctx.stroke();
+    ctx.fillStyle=css('--rsi'); ctx.textAlign='left'; ctx.font='600 12px sans-serif'; ctx.fillText('RSI '+state.params.rsi.period,left+4,rsiTop+10); }
+
+  if(isMACD){ const P=state.params.macd; const {macd,signal,hist}=calcMACD(data,P.fast,P.slow,P.signal);
+    let m=0; for(let i=cLo;i<cHi;i++) [macd[i],signal[i],hist[i]].forEach(v=>{ if(v!=null) m=Math.max(m,Math.abs(v)); });
+    m=(m||1)*1.15; const midY=(rsiTop+rsiBot)/2, half=(rsiBot-rsiTop)/2, yM=v=>midY-(v/m)*half;
+    // เส้นศูนย์
+    ctx.strokeStyle=css('--muted'); ctx.globalAlpha=.5; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(left,yM(0)); ctx.lineTo(right,yM(0)); ctx.stroke(); ctx.globalAlpha=1;
+    // histogram
+    const bw=Math.max(1.5,step*0.5);
+    for(let i=cLo;i<cHi;i++){ const h=hist[i]; if(h==null)continue; const x=xFor(i),y0=yM(0),y1=yM(h);
+      ctx.fillStyle=h>=0?css('--up'):css('--down'); ctx.globalAlpha=.5; ctx.fillRect(x-bw/2,Math.min(y0,y1),bw,Math.max(1,Math.abs(y1-y0))); }
+    ctx.globalAlpha=1;
+    // MACD line + Signal line
+    [[macd,'--ema'],[signal,'--sma']].forEach(([arr,col])=>{ ctx.strokeStyle=css(col); ctx.lineWidth=2; ctx.beginPath(); let st=false;
+      for(let i=lLo;i<lHi;i++){ const v=arr[i]; if(v==null){st=false;continue;} const x=xFor(i),y=yM(v);
+        if(!st){ctx.moveTo(x,y);st=true;}else ctx.lineTo(x,y);} ctx.stroke(); });
+    ctx.fillStyle=css('--ema'); ctx.textAlign='left'; ctx.font='600 12px sans-serif'; ctx.fillText(`MACD ${P.fast},${P.slow},${P.signal}`,left+4,rsiTop+10); }
+}
+
+//==================================================================
+// Live calc panel (ใต้กราฟ)
+//==================================================================
+const calcEl=document.getElementById('calc'); const fmt=x=>x==null?'—':x.toFixed(2);
+function updateCalc(){
+  const data=state.data, P=state.params, i=state.animating?state.reveal-1:state.hover;
+  if(i<0){ calcEl.innerHTML=`<div class="desc" style="margin-top:0">⬆️ เลื่อนเมาส์ไปบนแท่งเทียนเพื่อดูการคำนวณสดของแท่งนั้น (เชื่อมโยงกับสูตรด้านบน)</div>`; return; }
+  const d=data[i], up=d.close>=d.open;
+  const head=`<div class="head"><span>แท่งที่ <b>#${i+1}</b></span><span>O <b>${fmt(d.open)}</b></span><span>H <b>${fmt(d.high)}</b></span><span>L <b>${fmt(d.low)}</b></span><span>C <b class="${up?'hl-up':'hl-down'}">${fmt(d.close)}</b></span></div>`;
+  let html='';
+  if(state.tab==='sma'){ const p=P.sma.period;
+    if(i<p-1) html=head+`<div class="formula">SMA(${p}) = <span class="muted">ยังคำนวณไม่ได้ — ต้องครบ ${p} แท่ง</span></div>`;
+    else{ const cl=[]; let s=0; for(let j=i-p+1;j<=i;j++){cl.push(fmt(data[j].close)); s+=data[j].close;}
+      html=head+`<div class="formula"><span class="hl-sma">SMA(${p})</span> = ( ${cl.join(' + ')} ) / ${p} = <b class="hl-sma">${fmt(s/p)}</b></div>`; }
+  }
+  else if(state.tab==='ema'){ const p=P.ema.period,k=2/(p+1),ema=calcEMA(data,p);
+    if(ema[i]==null) html=head+`<div class="formula">EMA(${p}) = <span class="muted">ยังคำนวณไม่ได้</span></div>`;
+    else if(i===p-1) html=head+`<div class="formula"><span class="hl-ema">EMA(${p})</span> เริ่มต้น = SMA = <b class="hl-ema">${fmt(ema[i])}</b></div>`;
+    else html=head+`<div class="formula">α = ${k.toFixed(3)} &nbsp;→&nbsp; <span class="hl-ema">EMA</span> = ${fmt(d.close)}×${k.toFixed(3)} + ${fmt(ema[i-1])}×${(1-k).toFixed(3)} = <b class="hl-ema">${fmt(ema[i])}</b></div>`;
+  }
+  else if(state.tab==='cross'){ const f=calcEMA(data,P.cross.fast),s=calcEMA(data,P.cross.slow),fv=f[i],sv=s[i];
+    let status='—'; if(fv!=null&&sv!=null) status=fv>sv?`<span class="hl-up">เส้นเร็วเหนือเส้นช้า → ขาขึ้น</span>`:`<span class="hl-down">เส้นเร็วใต้เส้นช้า → ขาลง</span>`;
+    const cr=findCrosses(f,s).filter(c=>c.i<=i).pop(), crTxt=cr?`${cr.type==='golden'?'🟢 Golden Cross':'🔴 Death Cross'} ที่ #${cr.i+1}`:'ยังไม่มีจุดตัด';
+    html=head+`<div class="formula"><span class="hl-fast">EMA ${P.cross.fast}</span> = <b class="hl-fast">${fmt(fv)}</b> &nbsp; vs &nbsp; <span class="hl-slow">EMA ${P.cross.slow}</span> = <b class="hl-slow">${fmt(sv)}</b> &nbsp;·&nbsp; ${status} &nbsp;·&nbsp; ${crTxt}</div>`;
+  }
+  else if(state.tab==='rsi'){ const p=P.rsi.period,{out,detail}=calcRSI(data,p);
+    if(out[i]==null) html=head+`<div class="formula">RSI(${p}) = <span class="muted">ยังคำนวณไม่ได้</span></div>`;
+    else{ const dt=detail[i],rs=dt.avgL===0?'∞':(dt.avgG/dt.avgL).toFixed(3),v=out[i];
+      const zone=v>=70?`<span class="hl-down">Overbought</span>`:v<=30?`<span class="hl-up">Oversold</span>`:`<span class="muted">ปกติ</span>`;
+      html=head+`<div class="formula">AvgGain=${fmt(dt.avgG)} · AvgLoss=${fmt(dt.avgL)} · RS=${rs} → <span class="hl-rsi">RSI</span> = <b class="hl-rsi">${fmt(v)}</b> ${zone}</div>`; }
+  }
+  else if(state.tab==='macd'){ const P=state.params.macd, {macd,signal,hist,emaF,emaS}=calcMACD(data,P.fast,P.slow,P.signal);
+    if(macd[i]==null) html=head+`<div class="formula">MACD = <span class="muted">ยังคำนวณไม่ได้ — รอ EMA ${P.slow} ครบก่อน</span></div>`;
+    else if(signal[i]==null) html=head+`<div class="formula"><span class="hl-ema">MACD</span> = EMA${P.fast} − EMA${P.slow} = ${fmt(emaF[i])} − ${fmt(emaS[i])} = <b class="hl-ema">${fmt(macd[i])}</b> <span class="muted">(รอ Signal อีก ${P.signal} แท่ง)</span></div>`;
+    else{ const mom=hist[i]>=0?`<span class="hl-up">โมเมนตัมขึ้น (MACD เหนือ Signal)</span>`:`<span class="hl-down">โมเมนตัมลง (MACD ใต้ Signal)</span>`;
+      html=head+`<div class="formula"><span class="hl-ema">MACD</span> = ${fmt(emaF[i])} − ${fmt(emaS[i])} = <b class="hl-ema">${fmt(macd[i])}</b> &nbsp;·&nbsp; <span class="hl-sma">Signal</span> = <b class="hl-sma">${fmt(signal[i])}</b> &nbsp;·&nbsp; Histogram = <b class="${hist[i]>=0?'hl-up':'hl-down'}">${fmt(hist[i])}</b><br>${mom}</div>`; }
+  }
+  calcEl.innerHTML=html;
+}
+
+//==================================================================
+// UI
+//==================================================================
+const tabsEl=document.getElementById('tabs'), controlsEl=document.getElementById('controls');
+function renderTabs(){ tabsEl.innerHTML='';
+  for(const k in TABS){ const b=document.createElement('button'); b.className='tab'+(k===state.tab?' active':''); b.textContent=TABS[k].name;
+    b.onclick=()=>{ stopAnim(); state.tab=k; state.hover=-1; renderTabs(); renderTeach(); renderControls(); renderLegend(); draw(); updateCalc(); };
+    tabsEl.appendChild(b); } }
+function renderControls(){ const cfg=TABS[state.tab]; controlsEl.innerHTML='';
+  cfg.params.forEach(pr=>{ const f=document.createElement('div'); f.className='field';
+    f.innerHTML=`${pr.dot?`<span class="dot" style="background:var(${pr.dot})"></span>`:''}<label>${pr.label}</label>`;
+    const inp=document.createElement('input'); inp.type='number'; inp.min=pr.min; inp.max=pr.max; inp.value=state.params[state.tab][pr.key];
+    inp.oninput=()=>{ let v=parseInt(inp.value)||pr.def; v=Math.max(pr.min,Math.min(pr.max,v)); state.params[state.tab][pr.key]=v; stopAnim(); renderLegend(); draw(); updateCalc(); };
+    f.appendChild(inp); controlsEl.appendChild(f); });
+  const sp=document.createElement('div'); sp.className='spacer'; controlsEl.appendChild(sp);
+  const play=mkBtn('▶ เล่น animation','primary',()=>toggleAnim());
+  controlsEl.appendChild(play);
+  controlsEl.appendChild(mkBtn('🔄 สุ่มราคาใหม่','',()=>{ stopAnim(); state.data=generateData(); state.hover=-1; resetView(); draw(); updateCalc(); }));
+  controlsEl.appendChild(mkBtn('⏮ รีเซ็ตค่า','',()=>{ TABS[state.tab].params.forEach(p=>state.params[state.tab][p.key]=p.def); stopAnim(); renderControls(); draw(); updateCalc(); }));
+  state._playBtn=play;
+}
+function mkBtn(t,c,fn){ const b=document.createElement('button'); b.className='btn'+(c?' '+c:''); b.textContent=t; b.onclick=fn; return b; }
+
+function firstValid(){ const P=state.params;
+  if(state.tab==='sma')return P.sma.period; if(state.tab==='ema')return P.ema.period;
+  if(state.tab==='cross')return P.cross.slow; if(state.tab==='rsi')return P.rsi.period+1;
+  if(state.tab==='macd')return P.macd.slow+P.macd.signal; return 1; }
+function setPlayLabel(){ if(!state._playBtn)return;
+  if(state.animating) state._playBtn.textContent='⏸ หยุด';
+  else if(state.reveal<state.data.length) state._playBtn.textContent='▶ เล่นต่อ';
+  else state._playBtn.textContent='▶ เล่น animation'; }
+function toggleAnim(){ state.animating?pauseAnim():playAnim(); }
+function followReveal(){ const n=state.data.length, vc=Math.min(state.view.count,n); state.view.start=Math.max(0,Math.min(state.reveal-vc,n-vc)); syncScroll(); }
+function playAnim(){ if(state.reveal>=state.data.length) state.reveal=Math.max(2,firstValid()); // ถ้าจบแล้วให้เริ่มใหม่
+  state.animating=true; setPlayLabel(); followReveal(); draw(); updateCalc(); state.timer=setTimeout(stepAnim,80); }
+function stepAnim(){ if(!state.animating)return; state.reveal++;
+  if(state.reveal>=state.data.length){ state.reveal=state.data.length; followReveal(); draw(); updateCalc(); state.animating=false; setPlayLabel(); return; }
+  followReveal(); draw(); updateCalc(); state.timer=setTimeout(stepAnim,80); }
+function pauseAnim(){ state.animating=false; if(state.timer){clearTimeout(state.timer);state.timer=null;} draw(); updateCalc(); setPlayLabel(); } // ค้างไว้ตรงจุดปัจจุบัน
+function stopAnim(){ state.animating=false; if(state.timer){clearTimeout(state.timer);state.timer=null;} state.reveal=state.data.length; setPlayLabel(); } // รีเซ็ตเต็มจอ (ใช้ตอนเปลี่ยน tab/ค่า/สุ่มใหม่)
+
+// ----- เลื่อน viewport ซ้าย/ขวา + hover -----
+const scrollbarEl=document.getElementById('scrollbar');
+function pxPerCandle(){ return (CW-10-58)/Math.min(state.view.count,state.data.length); }
+function clampView(){ const n=state.data.length, vc=Math.min(state.view.count,n); state.view.start=Math.max(0,Math.min(Math.round(state.view.start),n-vc)); }
+function syncScroll(){ const n=state.data.length, vc=Math.min(state.view.count,n); scrollbarEl.max=Math.max(0,n-vc); scrollbarEl.value=state.view.start; }
+function panTo(start){ state.view.start=start; clampView(); syncScroll(); if(!state.animating)state.hover=-1; draw(); updateCalc(); }
+
+let drag=null;
+canvas.addEventListener('mousedown',e=>{ drag={x:e.clientX, start:state.view.start}; canvas.style.cursor='grabbing'; });
+window.addEventListener('mouseup',()=>{ if(drag){ drag=null; canvas.style.cursor='grab'; } });
+canvas.addEventListener('mousemove',e=>{
+  if(drag){ const d=(drag.x-e.clientX)/pxPerCandle(); panTo(drag.start+d); return; }
+  if(state.animating)return;
+  const r=canvas.getBoundingClientRect(), mx=e.clientX-r.left, step=pxPerCandle();
+  const viewEnd=state.view.start+Math.min(state.view.count,state.data.length)-1;
+  let i=state.view.start+Math.floor((mx-10)/step);
+  i=Math.max(state.view.start, Math.min(Math.min(state.reveal,state.data.length)-1, viewEnd, i));
+  if(i!==state.hover){ state.hover=i; draw(); updateCalc(); }
+});
+canvas.addEventListener('mouseleave',()=>{ if(!state.animating&&!drag){ state.hover=-1; draw(); updateCalc(); } });
+canvas.addEventListener('wheel',e=>{ e.preventDefault(); const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY; panTo(state.view.start+Math.sign(d)*3); },{passive:false});
+scrollbarEl.addEventListener('input',e=>panTo(parseInt(e.target.value)||0));
+function resetView(){ const n=state.data.length, vc=Math.min(state.view.count,n); state.view.start=Math.max(0,n-vc); syncScroll(); } // เลื่อนไปแท่งล่าสุด
+
+// init
+state.data=generateData(); state.reveal=state.data.length;
+renderTabs(); renderTeach(); renderControls(); renderLegend(); resetView();
+window.addEventListener('resize',resize); resize(); updateCalc();
+</script>
+</body>
+</html>
